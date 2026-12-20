@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Next match</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wdth,wght@75..100,400..700&display=swap">
+<style>
+:root{--court:#23568f;--line:#fff;--ground:#e9eff5;--card:#fff;--ink:#14233a;--soft:#52637a;--rule:#cbd6e2;--night:#b9c6d8;--leather:#a8283a;--ball:#b9cc1f;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--court:#1d4675;--ground:#0f1a2a;--card:#17263b;--ink:#e8eef6;--soft:#a3b3c8;--rule:#2b3d56;--night:#0a1220;--leather:#e0586b;--ball:#cde034}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--ink);font:400 1rem/1.45 Saira,system-ui,sans-serif}
+.wrap{max-width:56rem;margin:0 auto;padding:0 1.25rem}
+header{background:var(--court);color:var(--line);padding:1.5rem 0}
+.court{border:3px solid var(--line);padding:1.5rem;display:grid;gap:1.25rem}
+.next-label{margin:0;font-weight:600}
+h1{margin:.2rem 0 .4rem;font-size:clamp(2rem,6.5vw,3.6rem);font-stretch:75%;font-weight:700;line-height:1.02;text-wrap:balance}
+.meta{margin:0}
+.count{border-top:3px solid var(--line);margin:0 -1.5rem -1.5rem;padding:1rem 1.5rem;display:flex;flex-wrap:wrap;gap:.25rem 2rem;align-items:baseline;justify-content:space-between}
+.count strong{font-size:1.6rem;font-stretch:75%;font-variant-numeric:tabular-nums}
+.bar{display:flex;flex-wrap:wrap;gap:.75rem;justify-content:space-between;align-items:center;margin:1.25rem 0}
+.filters{display:flex;flex-wrap:wrap;gap:.4rem}
+button,.button{font:inherit;font-weight:600;color:var(--ink);background:var(--card);border:1px solid var(--rule);border-radius:99px;padding:.45rem .95rem;cursor:pointer;text-decoration:none}
+button[aria-pressed=true],.button{background:var(--court);color:#fff;border-color:var(--court)}
+:focus-visible{outline:3px solid var(--leather);outline-offset:2px}
+h2{font-size:1.15rem;margin:1.75rem 0 .5rem}
+ul{list-style:none;margin:0;padding:0;background:var(--card);border-radius:10px;overflow:hidden}
+li{display:grid;grid-template-columns:6.5rem 1fr;gap:.2rem 1rem;padding:.9rem 1rem}
+li+li{border-top:1px solid var(--rule)}
+.time{font-weight:700;font-variant-numeric:tabular-nums}
+.time small{display:block;font-weight:400;color:var(--soft)}
+.title{font-weight:600}.title a{color:inherit;text-decoration-color:var(--rule);text-underline-offset:.2em}
+.detail{color:var(--soft);font-size:.92rem}
+.strip{grid-column:1/-1;height:.65rem;margin-top:.4rem;position:relative;border-radius:3px;overflow:hidden;background:linear-gradient(90deg,var(--night) 29.17%,var(--rule) 29.17% 95.83%,var(--night) 95.83%)}
+.strip i{position:absolute;inset:0 auto;border-radius:3px;background:var(--leather);min-width:4px}
+.tennis .strip i{background:var(--ball)}
+.key{color:var(--soft);font-size:.92rem;margin:.25rem 0 0}
+.notice{background:var(--card);border-left:4px solid var(--leather);padding:.75rem 1rem;margin:1rem 0 0}
+footer{color:var(--soft);font-size:.92rem;padding:2rem 0 3rem}
+@media(max-width:34rem){li{grid-template-columns:1fr}.time small{display:inline;margin-left:.5rem}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><div class="court">
+  <div><p class="next-label" id="nextLabel"></p><h1 id="nextTitle"></h1><p class="meta" id="nextMeta"></p></div>
+  <div class="count"><strong id="countdown"></strong><span id="nextWhen"></span></div>
+</div></div></header>
+<main class="wrap">
+  <div id="notice"></div>
+  <div class="bar"><div class="filters" role="group" aria-label="Show"></div><a class="button" id="subscribe" href="calendar.ics">Add to calendar</a></div>
+  <p class="key">Each bar is one day, midnight to midnight, in your time. Darker ends are 11 PM to 7 AM.</p>
+  <div id="list"></div>
+</main>
+<footer class="wrap" id="foot"></footer>
+<script>
+const data = /*DATA*/null;
+const $ = (id) => document.getElementById(id);
+const H = 36e5;
+const fmt = (o) => new Intl.DateTimeFormat('en-US', o);
+const clock = fmt({ hour: 'numeric', minute: '2-digit' }), dayName = fmt({ weekday: 'long', month: 'long', day: 'numeric' });
+const key = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const dateOf = (s) => s.date ?? key(new Date(s.start));
+const asDay = (k) => new Date(k + 'T00:00');
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
+const live = () => data.sessions.filter((s) => (s.date ? +asDay(s.date) + 24 * H : s.end) > Date.now());
+const cats = ['All', 'India men', 'India women', 'IPL', 'WPL', 'Tennis'];
+let chosen = 'All';
+try { const c = localStorage.getItem('show'); if (cats.includes(c)) chosen = c; } catch {}
+
+function hero() {
+  const s = live().filter((x) => (chosen === 'All' || x.category === chosen)).sort((a, b) => (a.date ? +asDay(a.date) : a.start) - (b.date ? +asDay(b.date) : b.start))[0];
+  if (!s) { $('nextLabel').textContent = chosen === 'All' ? 'Next match' : chosen; $('nextTitle').textContent = 'Nothing scheduled yet'; $('nextMeta').textContent = 'Matches appear here once the fixtures are published.'; $('countdown').textContent = ''; $('nextWhen').textContent = ''; return; }
+  const left = s.start - Date.now(), on = !s.date && left <= 0;
+  $('nextLabel').textContent = on ? 'On now' : 'Next match';
+  $('nextTitle').textContent = s.title;
+  $('nextMeta').textContent = `${s.stage} · ${s.event}`;
+  const m = Math.max(0, Math.ceil(left / 6e4)), d = Math.floor(m / 1440), h = Math.floor(m / 60) % 24;
+  $('countdown').textContent = s.date ? 'Start time not announced' : on ? `Started ${clock.format(s.start)}` : `In ${d ? d + ' d ' : ''}${d || h ? h + ' h ' : ''}${m % 60} min`;
+  $('nextWhen').textContent = dayName.format(asDay(dateOf(s))) + (s.date || on ? '' : `, ${clock.format(s.start)}`);
+}
+
+function list() {
+  const root = $('list'); root.replaceChildren();
+  const groups = {};
+  for (const s of live()) if (chosen === 'All' || s.category === chosen) (groups[dateOf(s)] ??= []).push(s);
+  if (!Object.keys(groups).length) root.append(el('p', '', `No ${chosen === 'All' ? '' : chosen + ' '}fixtures published yet. They will appear here automatically.`));
+  const today = key(new Date()), t = new Date(); t.setDate(t.getDate() + 1); const tomorrow = key(t);
+  for (const k of Object.keys(groups).sort()) {
+    const h = el('h2', '', (k === today ? 'Today, ' : k === tomorrow ? 'Tomorrow, ' : '') + dayName.format(asDay(k)));
+    const ul = el('ul');
+    for (const s of groups[k].sort((a, b) => !!a.date - !!b.date || a.start - b.start)) {
+      const li = el('li', s.sport), time = el('div', 'time', s.date ? 'Time TBC' : clock.format(s.start));
+      const hour = new Date(s.start).getHours();
+      if (!s.date && (hour >= 23 || hour < 7)) time.append(el('small', '', 'Overnight'));
+      const body = el('div'), title = el('div', 'title'), a = el('a', '', s.title);
+      a.href = s.url; title.append(a);
+      body.append(title, el('div', 'detail', [s.sport === 'cricket' ? s.category : s.why, s.stage, s.event, s.tv && `US TV: ${s.tv}`].filter((x, i, all) => x && all.indexOf(x) === i).join(' · ')));
+      li.append(time, body);
+      if (!s.date) {
+        const strip = el('div', 'strip'), i = el('i'), from = (s.start - asDay(k)) / (24 * H) * 100;
+        strip.setAttribute('aria-hidden', 'true');
+        i.style.left = from + '%'; i.style.width = Math.min(100 - from, (s.end - s.start) / (24 * H) * 100) + '%';
+        strip.append(i); li.append(strip);
+      }
+      ul.append(li);
+    }
+    root.append(h, ul);
+  }
+}
+
+const filters = document.querySelector('.filters');
+for (const c of cats) {
+  const b = el('button', '', c); b.type = 'button';
+  b.onclick = () => { chosen = c; try { localStorage.setItem('show', c); } catch {} draw(); };
+  filters.append(b);
+}
+function draw() { for (const b of filters.children) b.setAttribute('aria-pressed', b.textContent === chosen); hero(); list(); }
+draw(); setInterval(hero, 15000); setInterval(list, 3e5);
+
+if (location.protocol === 'https:') $('subscribe').href = new URL('calendar.ics', location.href).href.replace('https:', 'webcal:');
+const old = Date.now() - data.updated > 24 * H;
+const warn = old ? 'This schedule has not refreshed for over a day, so times may have changed.' : data.missing.length ? `The latest ${data.missing.join(' and ')} update failed. Showing the last known schedule.` : '';
+if (warn) $('notice').append(el('p', 'notice', warn));
+$('foot').textContent = `No scores shown. Updated ${fmt({ dateStyle: 'medium', timeStyle: 'short' }).format(data.updated)}. Schedule data from ESPN.`;
+</script>
+</body>
+</html>

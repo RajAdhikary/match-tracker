@@ -1,0 +1,32 @@
+{
+  "timezone": "America/New_York",
+  "alerts": {
+    "minutesBefore": 30,
+    "eveningBefore": "19:00",
+    "morningDigest": "08:00",
+    "weeklyPreview": "18:00"
+  },
+  "cricket": {
+    "teams": { "6": "India men", "1812": "India women" },
+    "leagues": { "8048": "IPL", "21282": "WPL" }
+  },
+  "tennis": {
+    "slamRounds": ["Quarterfinal", "Semifinal", "Final"],
+    "bigEventRounds": ["Semifinal", "Final"],
+    "rivalryTopN": 10,
+    "bigEvents": {
+      "atp": {
+        "411": "Indian Wells", "713": "Miami Open", "42": "Monte-Carlo Masters",
+        "413": "Madrid Open", "414": "Italian Open", "421": "Canadian Open",
+        "718": "Cincinnati Open", "315": "Shanghai Masters", "13": "Paris Masters",
+        "339": "ATP Finals"
+      },
+      "wta": {
+        "256": "Qatar Open", "25": "Dubai Championships", "411": "Indian Wells",
+        "713": "Miami Open", "413": "Madrid Open", "414": "Italian Open",
+        "421": "Canadian Open", "718": "Cincinnati Open", "959": "China Open",
+        "381": "Wuhan Open", "382": "WTA Finals"
+      }
+    }
+  }
+}
